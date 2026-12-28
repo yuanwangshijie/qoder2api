@@ -1,6 +1,6 @@
 import { appendFileSync, chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import type { ApiKeyView, Realm, UsageRow } from '@qoder2api/shared'
+import type { AccountQuotaView, AccountUsageView, ApiKeyView, Realm, UsageRow } from '@qoder2api/shared'
 import { generateApiKey, keyPrefix, randomId, sha256 } from './security.js'
 
 export interface AccountRecord {
@@ -24,6 +24,8 @@ export interface AccountRecord {
   cooldownUntil: number
   modelCooldowns: Record<string, number>
   failCount: number
+  quota?: AccountQuotaView
+  quotaError?: string
 }
 
 export interface ApiKeyRecord {
@@ -193,6 +195,7 @@ export class DataStore {
   }
 
   accountViews() {
+    const usage = this.accountUsageTotals()
     return this.accounts.map((a) => ({
       id: a.id,
       realm: a.realm,
@@ -207,7 +210,23 @@ export class DataStore {
       lastError: a.lastError,
       cooldownUntil: a.cooldownUntil,
       hasRefreshToken: Boolean(a.refreshToken || a.personalToken),
+      quota: a.quota,
+      quotaError: a.quotaError,
+      usage: usage[a.id] || { requests: 0, promptTokens: 0, completionTokens: 0, totalTokens: 0 },
     }))
+  }
+
+  accountUsageTotals(): Record<string, AccountUsageView> {
+    const totals: Record<string, AccountUsageView> = {}
+    for (const row of this.readUsage(100_000)) {
+      const item = totals[row.accountId] || { requests: 0, promptTokens: 0, completionTokens: 0, totalTokens: 0 }
+      item.requests += 1
+      item.promptTokens += row.promptTokens || 0
+      item.completionTokens += row.completionTokens || 0
+      item.totalTokens += row.totalTokens || 0
+      totals[row.accountId] = item
+    }
+    return totals
   }
 
   keyViews(): ApiKeyView[] {

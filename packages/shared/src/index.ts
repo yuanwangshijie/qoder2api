@@ -1,5 +1,20 @@
 export type Realm = 'cn' | 'intl'
 
+export interface AccountQuotaView {
+  remain: number
+  used: number
+  total: number
+  unlimited: boolean
+  updatedAt: number
+}
+
+export interface AccountUsageView {
+  requests: number
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+}
+
 export interface AccountView {
   id: string
   realm: Realm
@@ -14,6 +29,9 @@ export interface AccountView {
   lastError: string
   cooldownUntil: number
   hasRefreshToken: boolean
+  quota?: AccountQuotaView
+  quotaError?: string
+  usage?: AccountUsageView
 }
 
 export interface ApiKeyView {

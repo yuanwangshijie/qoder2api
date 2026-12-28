@@ -4,7 +4,7 @@ import type { AccountView, DeviceLoginView, DevicePollView, Realm } from '@qoder
 import Icon from '../components/Icon.vue'
 import KeyManagerModal from '../components/KeyManagerModal.vue'
 import { api, postJson } from '../api'
-import { formatTime } from '../utils'
+import { formatNumber, formatTime } from '../utils'
 import { toast } from '../toast'
 
 const accounts = ref<AccountView[]>([])
@@ -21,10 +21,10 @@ const patRealm = ref<Realm>('cn')
 const pat = ref('')
 const importing = ref(false)
 
-async function load() {
+async function load(refresh = false) {
   loading.value = true
   try {
-    accounts.value = await api<AccountView[]>('/api/admin/accounts')
+    accounts.value = await api<AccountView[]>(`/api/admin/accounts${refresh ? '?refresh=1' : ''}`)
     error.value = ''
   } catch (err) {
     error.value = err instanceof Error ? err.message : '加载失败'
@@ -140,6 +140,13 @@ function statusOf(a: AccountView) {
   if (a.expiresAt && a.expiresAt < Date.now()) return { text: '令牌过期', cls: 'warn' }
   return { text: '可用', cls: 'ok' }
 }
+
+function quotaMain(a: AccountView) {
+  const q = a.quota
+  if (!q) return '—'
+  if (q.unlimited) return '不限量'
+  return q.total > 0 ? `${formatNumber(q.remain)} / ${formatNumber(q.total)}` : formatNumber(q.remain)
+}
 </script>
 
 <template>
@@ -149,7 +156,7 @@ function statusOf(a: AccountView) {
       <p class="page-sub">国内版与国际版账号相互独立，按模型自动选择区域与可用账号</p>
     </div>
     <div class="page-actions">
-      <button class="btn" type="button" :disabled="loading" @click="load"><Icon name="refresh" :size="15" />刷新</button>
+      <button class="btn" type="button" :disabled="loading" @click="load(true)"><Icon name="refresh" :size="15" />刷新</button>
       <button class="btn btn-primary" type="button" @click="startLogin('cn')"><Icon name="plus" :size="15" />添加国内账号</button>
       <button class="btn btn-primary" type="button" @click="startLogin('intl')"><Icon name="plus" :size="15" />添加国际账号</button>
     </div>
@@ -207,6 +214,8 @@ function statusOf(a: AccountView) {
             <th>区域</th>
             <th>来源</th>
             <th>状态</th>
+            <th>余额</th>
+            <th>用量</th>
             <th>令牌到期</th>
             <th>添加时间</th>
             <th style="text-align: right">操作</th>
@@ -222,6 +231,21 @@ function statusOf(a: AccountView) {
             <td><span class="badge" :class="a.realm === 'cn' ? 'brand' : 'warn'">{{ a.realm === 'cn' ? '国内版' : '国际版' }}</span></td>
             <td><span class="badge">{{ a.source === 'oauth' ? 'OAuth' : 'PAT' }}</span></td>
             <td><span class="badge" :class="statusOf(a).cls"><span class="badge-dot"></span>{{ statusOf(a).text }}</span></td>
+            <td class="nowrap">
+              <template v-if="a.quota">
+                <div class="cell-main">{{ quotaMain(a) }}</div>
+                <div class="cell-sub">已用 {{ formatNumber(a.quota.used) }}</div>
+                <div v-if="a.quotaError" class="cell-sub error-text" :title="a.quotaError">余额更新失败</div>
+                <div v-else class="cell-sub">更新于 {{ formatTime(a.quota.updatedAt) }}</div>
+              </template>
+              <span v-else-if="a.quotaError" class="cell-sub error-text" :title="a.quotaError">查询失败</span>
+              <span v-else class="cell-sub">未查询</span>
+            </td>
+            <td class="nowrap">
+              <div class="cell-main">{{ formatNumber(a.usage?.totalTokens || 0) }} tokens</div>
+              <div class="cell-sub">{{ formatNumber(a.usage?.requests || 0) }} 次请求</div>
+              <div class="cell-sub">{{ formatNumber(a.usage?.promptTokens || 0) }} 输入 / {{ formatNumber(a.usage?.completionTokens || 0) }} 输出</div>
+            </td>
             <td class="nowrap">{{ formatTime(a.expiresAt) }}</td>
             <td class="nowrap">{{ formatTime(a.createdAt) }}</td>
             <td>

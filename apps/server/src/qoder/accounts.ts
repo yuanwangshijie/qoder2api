@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { AccountView, DeviceLoginView, DevicePollView, Realm } from '@qoder2api/shared'
 import { REALMS, PATH, openapiCandidates, type RealmConfig } from './realms.js'
 import { UpstreamError, fetchPublic } from './http.js'
+import { deriveId } from './fingerprint.js'
+import { normalizeQuotaPayload } from './quota.js'
 import { randomId } from './security.js'
 import type { AccountRecord, DataStore } from './store.js'
 
@@ -32,6 +34,7 @@ interface TokenResponse {
 
 const LOGIN_TTL_MS = 10 * 60 * 1000
 const REFRESH_BEFORE_MS = 10 * 60 * 1000
+const QUOTA_TTL_MS = 60 * 1000
 const CLIENT_UA = 'Go-http-client/2.0'
 
 export class AccountManager {
@@ -343,8 +346,66 @@ export class AccountManager {
     record.lastRefreshAt = Date.now()
   }
 
-  views(): AccountView[] {
+  async views(refresh = false): Promise<AccountView[]> {
+    const now = Date.now()
+    await Promise.all(this.store.accounts
+      .filter((record) => record.enabled && record.accessToken)
+      .map(async (record) => {
+        if (!refresh && record.quota && now - record.quota.updatedAt < QUOTA_TTL_MS) return
+        await this.refreshQuota(record)
+      }))
     return this.store.accountViews()
+  }
+
+  private async refreshQuota(record: AccountRecord): Promise<void> {
+    try {
+      if (!(await this.ensureFresh(record))) throw new UpstreamError(401, record.lastError || '账号凭证不可用')
+      const cfg = REALMS[record.realm]
+      let lastError: unknown
+      for (const base of openapiCandidates(record.realm)) {
+        try {
+          const res = await fetchPublic(`${base}${PATH.quota}`, {
+            headers: {
+              Accept: 'application/json, text/plain, */*',
+              'User-Agent': cfg.ua || CLIENT_UA,
+              Authorization: `Bearer ${record.accessToken}`,
+              'X-Request-ID': randomUUID(),
+              'X-Machine-ID': deriveId(record.uid, 'machine'),
+              'X-Session-ID': deriveId(record.uid, 'session'),
+              Origin: cfg.website,
+              Referer: `${cfg.website}/`,
+            },
+            timeoutMs: 15000,
+            allowLocal: this.allowLocal,
+          })
+          if (res.status === 404 && /region not found/i.test(res.body.toString('utf8'))) {
+            lastError = new UpstreamError(404, '当前区域不支持额度接口')
+            continue
+          }
+          if (res.status < 200 || res.status >= 300) {
+            throw new UpstreamError(res.status, `额度接口返回 HTTP ${res.status}`, res.body.toString('utf8').slice(0, 300))
+          }
+          let data: unknown
+          try {
+            data = JSON.parse(res.body.toString('utf8')) as unknown
+          } catch {
+            throw new UpstreamError(502, '额度接口返回无效 JSON')
+          }
+          const quota = normalizeQuotaPayload(data)
+          if (!quota) throw new UpstreamError(502, '额度接口未返回可识别的额度字段')
+          record.quota = { ...quota, updatedAt: Date.now() }
+          record.quotaError = ''
+          this.store.saveAccounts()
+          return
+        } catch (err) {
+          lastError = err
+        }
+      }
+      throw lastError instanceof Error ? lastError : new UpstreamError(502, '查询额度失败')
+    } catch (err) {
+      record.quotaError = err instanceof Error ? err.message : '查询额度失败'
+      this.store.saveAccounts()
+    }
   }
 
   private pruneLogins(): void {
@@ -430,5 +491,7 @@ function toView(record: AccountRecord): AccountView {
     lastError: record.lastError,
     cooldownUntil: record.cooldownUntil,
     hasRefreshToken: Boolean(record.refreshToken || record.personalToken),
+    quota: record.quota,
+    quotaError: record.quotaError,
   }
 }

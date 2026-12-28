@@ -179,7 +179,10 @@ export function buildApp({ config, log = defaultLog }: BuildOptions): FastifyIns
     return computeOverview(config, store.accounts, store.keys.length, models.length, rows)
   })
 
-  app.get('/api/admin/accounts', { preHandler: requireAdmin }, async () => accounts.views())
+  app.get('/api/admin/accounts', { preHandler: requireAdmin }, async (req) => {
+    const query = z.object({ refresh: z.enum(['1', 'true']).optional() }).parse(req.query ?? {})
+    return accounts.views(Boolean(query.refresh))
+  })
   app.post('/api/admin/accounts/login/start', { preHandler: requireAdmin }, async (req) => {
     const body = z.object({ realm: realmSchema }).parse(req.body ?? {})
     return accounts.startLogin(body.realm)
@@ -206,7 +209,7 @@ export function buildApp({ config, log = defaultLog }: BuildOptions): FastifyIns
     record.lastError = ''
     record.cooldownUntil = 0
     store.saveAccounts()
-    return accounts.views().find((a) => a.id === id)
+    return (await accounts.views()).find((a) => a.id === id)
   })
   app.post('/api/admin/accounts/:id/refresh', { preHandler: requireAdmin }, async (req) => {
     const { id } = req.params as { id: string }

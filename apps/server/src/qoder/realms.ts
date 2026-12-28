@@ -57,6 +57,7 @@ export const PATH = {
   jobExchange: '/api/v1/jobToken/exchange',
   jobRefresh: '/api/v1/jobToken/refresh',
   userinfo: '/api/v1/userinfo',
+  quota: '/api/v2/quota/usage',
 } as const
 
 export function gatewayHosts(realm: Realm, gatewayOverride?: string, fallbacksOverride?: string[]): string[] {
