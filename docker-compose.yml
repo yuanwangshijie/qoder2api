@@ -1,0 +1,35 @@
+services:
+  qoder2api:
+    image: ghcr.io/yuanwangshijie/qoder2api:latest
+    build:
+      context: .
+      args:
+        BUILD_ID: ${BUILD_ID:-local}
+    container_name: qoder2api
+    restart: unless-stopped
+    ports:
+      # 默认只发布到宿主机回环地址；局域网共享请改为 "8790:8790" 并配置防火墙
+      - "127.0.0.1:8790:8790"
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - HOST=0.0.0.0
+      - PORT=8790
+      - DATA_DIR=/app/data
+      - ADMIN_USER=${ADMIN_USER:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?请在 .env 中设置 ADMIN_PASSWORD（至少 10 位）}
+      - TRUST_PROXY=${TRUST_PROXY:-false}
+      - BUILD_ID=${BUILD_ID:-local}
+      - QD_UNKNOWN_MODEL=${QD_UNKNOWN_MODEL:-pass}
+      - QD_STRUCTURED_TOOL_HISTORY=${QD_STRUCTURED_TOOL_HISTORY:-auto}
+      - ALLOW_ANONYMOUS=${ALLOW_ANONYMOUS:-0}
+    volumes:
+      - qoder2api-data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8790/ping"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  qoder2api-data:

@@ -1,0 +1,14 @@
+node_modules
+dist
+.env
+data
+.secrets
+/accounts/
+/usage/
+*.bak*
+logs
+*.log
+.DS_Store
+.vite
+coverage
+.smoke
