@@ -44,6 +44,8 @@ docker compose up -d
 
 也可以直接使用 CI 推送到 GHCR 的镜像：
 
+使用 Docker：
+
 ```bash
 docker run -d --name qoder2api --restart unless-stopped \
   -p 127.0.0.1:8790:8790 \
@@ -52,6 +54,28 @@ docker run -d --name qoder2api --restart unless-stopped \
   -v qoder2api-data:/app/data \
   ghcr.io/yuanwangshijie/qoder2api:latest
 ```
+
+或使用 `docker-compose.yml`：
+
+```yaml
+services:
+  qoder2api:
+    image: ghcr.io/yuanwangshijie/qoder2api:latest
+    container_name: qoder2api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8790:8790"
+    environment:
+      - TZ=Asia/Shanghai
+      - "ADMIN_PASSWORD=请替换为你的强密码"
+    volumes:
+      - qoder2api-data:/app/data
+
+volumes:
+  qoder2api-data:
+```
+
+保存后执行 `docker compose up -d` 即可。
 
 数据（账号凭证、API Key、用量记录）保存在 `/app/data`，升级镜像时请保留该卷。
 
