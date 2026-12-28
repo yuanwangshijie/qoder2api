@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Realm } from '@qoder2api/shared'
 import { AccountManager } from './accounts.js'
 import { aggregateStream, buildQoderBody, iterInnerChunks, openUpstream, type ChatPayload, type EnvelopeResult, type UpstreamHandle } from './chat.js'
-import { catalogFor, displayId, findModel, type CatalogModel } from './catalog.js'
+import { catalogFor, contextLimit, displayId, findModel, type CatalogModel } from './catalog.js'
 import { REALMS } from './realms.js'
 import { UpstreamError } from './http.js'
 import type { AccountRecord, DataStore } from './store.js'
@@ -79,7 +79,7 @@ export class Gateway {
           usage: result.usage,
         }
       } catch (err) {
-        const error = asUpstreamError(err)
+        const error = enrichContextError(asUpstreamError(err), payload, resolved)
         lastError = error
         if (error.status === 400 || error.status === 413) {
           if (isTransientUpstreamProviderError(error)) {
@@ -125,7 +125,7 @@ export class Gateway {
         if (first.done) throw new UpstreamError(502, '上游返回了空响应')
         return { handle, first: first.value, iterator, holder, account, resolved }
       } catch (err) {
-        const error = asUpstreamError(err)
+        const error = enrichContextError(asUpstreamError(err), payload, resolved)
         lastError = error
         if (error.status === 400 || error.status === 413) {
           if (isTransientUpstreamProviderError(error)) {
@@ -230,7 +230,29 @@ function asUpstreamError(err: unknown): UpstreamError {
 }
 
 function isTransientUpstreamProviderError(error: UpstreamError): boolean {
-  return (/provider_error/i.test(error.detail) && /error in upstream response/i.test(error.detail)) || /上游服务内部异常/.test(error.message)
+  if (/上游服务内部异常/.test(error.message)) return true
+  if (!/provider_error/i.test(error.detail) || !/error in upstream response/i.test(error.detail)) return false
+  return !/invalid_parameter_error|invalid_request_error|range of max_tokens|unknown variant|image conversion timeout/i.test(error.detail)
+}
+
+export function estimateInputTokens(payload: ChatPayload): number {
+  const text = JSON.stringify({ messages: payload.messages ?? [], tools: payload.tools ?? [] })
+  let cjk = 0
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0
+    if (code >= 0x2e80 && code <= 0x9fff) cjk += 1
+  }
+  return Math.ceil(cjk * 1.1 + Math.max(0, text.length - cjk) / 4)
+}
+
+function enrichContextError(error: UpstreamError, payload: ChatPayload, resolved: ResolvedModel): UpstreamError {
+  if (!(isTransientUpstreamProviderError(error) || error.status === 400 || error.status >= 500)) return error
+  const limit = contextLimit(resolved.meta)
+  const estimated = estimateInputTokens(payload)
+  if (!limit || estimated < limit * 0.75) return error
+  const hint = `当前请求估算约 ${(estimated / 10000).toFixed(1)} 万 tokens，接近模型上限 ${(limit / 10000).toFixed(0)} 万，长会话请压缩或新建会话`
+  if (error.message.includes(hint)) return error
+  return new UpstreamError(error.status, `${error.message}；${hint}`, error.detail, error.code)
 }
 
 export function availableModels(deps: GatewayDeps): Array<{ id: string; realm: Realm; reasoning: boolean; context: number }> {

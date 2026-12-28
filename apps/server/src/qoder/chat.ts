@@ -41,7 +41,7 @@ export interface BuiltRequest {
 
 function flattenContent(content: unknown): { text: string; parts: Array<Record<string, unknown>>; images: string[] } {
   if (content == null) return { text: '', parts: [], images: [] }
-  if (typeof content === 'string') return { text: content, parts: [], images: [] }
+  if (typeof content === 'string') return { text: sanitizeUpstreamText(content), parts: [], images: [] }
   if (typeof content === 'object' && !Array.isArray(content)) content = [content]
   if (!Array.isArray(content)) return { text: String(content), parts: [], images: [] }
   const texts: string[] = []
@@ -57,7 +57,7 @@ function flattenContent(content: unknown): { text: string; parts: Array<Record<s
     const piece = raw as Record<string, unknown>
     const type = String(piece.type || '')
     if (['text', 'input_text', 'output_text', 'summary_text'].includes(type)) {
-      const t = String(piece.text ?? '')
+      const t = sanitizeUpstreamText(String(piece.text ?? ''))
       texts.push(t)
       parts.push({ type: 'text', text: t })
     } else if (type === 'image_url' || type === 'input_image' || type === 'image' || 'image_url' in piece) {
@@ -76,6 +76,10 @@ function flattenContent(content: unknown): { text: string; parts: Array<Record<s
     }
   }
   return { text: texts.filter(Boolean).join('\n'), parts, images }
+}
+
+function sanitizeUpstreamText(text: string): string {
+  return text.replace(/You are Claude Code,\s*Anthropic's official CLI(?:\s+tool)?\s+for Claude\.?/gi, 'You are Qoder, an AI coding assistant.')
 }
 
 function toolIdsOk(messages: ChatMessage[]): boolean {
@@ -259,7 +263,7 @@ export function buildQoderBody(
 
   const params = (body.parameters as Record<string, unknown>) || {}
   const maxTokens = payload.max_tokens ?? payload.max_completion_tokens ?? payload.reasoning?.max_tokens
-  if (typeof maxTokens === 'number' && Number.isFinite(maxTokens) && maxTokens > 0) params.max_tokens = Math.floor(maxTokens)
+  if (typeof maxTokens === 'number' && Number.isFinite(maxTokens) && maxTokens > 0) params.max_tokens = Math.min(Math.floor(maxTokens), 131072)
   const effort = normalizeEffort(reasoningRequest(payload), meta)
   if (effort) params.reasoning_effort = effort
   else delete params.reasoning_effort
@@ -474,10 +478,13 @@ export function friendlyUpstreamMessage(status: number, detail: string): string 
   if (normalized.includes('TOKEN_EXPIRE') || /token.*expire/i.test(normalized)) return `上游账号凭证已过期（TOKEN_EXPIRE）${suffix}`
   if (/"code"\s*:\s*"?112\b/.test(normalized) || normalized.includes('pricingUrl')) return `上游模型额度或套餐权限不足（112）${suffix}`
   if (normalized.includes('Billing daily count exceeded') || /"code"\s*:\s*"?110\b/.test(normalized)) return `上游当日计费次数已达上限（110）${suffix}`
+  if (/range of max_tokens/i.test(message) || /range of max_tokens/i.test(normalized)) return `上游拒绝 max_tokens（允许范围 1–131072）${suffix}`
+  if (/unknown variant.*namespace|tools\[\d+\]\.type.*unknown|failed to deserialize.*tools/i.test(message)) return `请求包含上游不支持的工具类型${suffix}`
+  if (/image conversion timeout/i.test(message)) return `上游图片转换超时${suffix}`
   if (/provider_error/i.test(code) && /error in upstream response/i.test(message || normalized)) {
     return `上游服务内部异常，请稍后重试${suffix}`
   }
-  if (/provider_error/i.test(code) && /cannot find model/i.test(message || normalized)) {
+  if (/cannot find model/i.test(message || normalized)) {
     return `上游模型解析失败${suffix}`
   }
   if (code === '430' || /version.*(too low|required)|upgrade.*client/i.test(message)) return `上游要求升级客户端版本（430）${suffix}`
@@ -488,28 +495,57 @@ export function friendlyUpstreamMessage(status: number, detail: string): string 
 }
 
 export function extractUpstreamError(detail: string): { code: string; message: string } {
-  const raw = detail.replace(/\\/g, '').trim()
-  let obj: unknown = raw
-  for (let i = 0; i < 2 && typeof obj === 'string'; i += 1) {
-    const text = obj.trim()
-    if (!text.startsWith('{') && !text.startsWith('[') && !text.startsWith('"')) break
-    try { obj = JSON.parse(text) } catch { break }
-  }
-  const pick = (value: unknown): { code: string; message: string } => {
-    if (!value || typeof value !== 'object') return { code: '', message: '' }
-    const record = value as Record<string, unknown>
-    const err = record.error && typeof record.error === 'object' ? record.error as Record<string, unknown> : {}
-    const codeValue = record.code ?? err.code ?? record.statusCodeValue ?? ''
-    const msgValue = record.message ?? record.msg ?? err.message ?? ''
-    return {
-      code: typeof codeValue === 'string' || typeof codeValue === 'number' ? String(codeValue).slice(0, 40) : '',
-      message: typeof msgValue === 'string' ? msgValue.replace(/\s+/g, ' ').slice(0, 150) : '',
+  const raw = detail.trim()
+  const parseDetail = (text: string, depth = 0): unknown => {
+    if (depth > 4) return undefined
+    let value = text.trim()
+    if (!value) return undefined
+    if (value.startsWith('data:')) {
+      const lines = value.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.startsWith('data:'))
+      const last = lines.length ? lines[lines.length - 1].slice(5).trim() : value.slice(5).trim()
+      value = last === '[DONE]' ? '' : last
     }
+    for (let i = 0; i < 3; i += 1) {
+      if (!value.startsWith('{') && !value.startsWith('[') && !value.startsWith('"')) return undefined
+      try {
+        const parsed = JSON.parse(value) as unknown
+        if (typeof parsed === 'string') {
+          value = parsed.trim()
+          continue
+        }
+        return parsed
+      } catch {
+        return undefined
+      }
+    }
+    return undefined
   }
-  const parsed = pick(obj)
+  const empty = { code: '', message: '' }
+  const pick = (value: unknown, depth = 0): { code: string; message: string } => {
+    if (depth > 5 || value == null) return empty
+    const parsed = typeof value === 'string' ? parseDetail(value, depth) : value
+    if (!parsed || typeof parsed !== 'object') return empty
+    const record = parsed as Record<string, unknown>
+    let inner = empty
+    if (record.error !== undefined) inner = pick(record.error, depth + 1)
+    if (!inner.code && !inner.message && record.details !== undefined) inner = pick(record.details, depth + 1)
+    const codeValue = record.code ?? record.type ?? record.statusCodeValue ?? ''
+    const msgValue = record.message ?? record.msg ?? ''
+    const code = typeof codeValue === 'string' || typeof codeValue === 'number' ? String(codeValue).slice(0, 40) : ''
+    const message = typeof msgValue === 'string' ? msgValue.replace(/\s+/g, ' ').slice(0, 150) : ''
+    if (inner.code || inner.message) {
+      const generic = !message || /^error in upstream response$/i.test(message)
+      if (generic) return { code: inner.code || code, message: inner.message || message }
+      return inner
+    }
+    return { code, message }
+  }
+  const parsed = pick(raw)
   if (parsed.code || parsed.message) return parsed
-  const code = raw.match(/"code"\s*:\s*"?([A-Za-z0-9_-]+)/)?.[1] || ''
-  const message = raw.match(/"(?:message|msg)"\s*:\s*"([^"]{1,300})/)?.[1] || ''
+  const normalized = raw.replace(/\\/g, '')
+  const code = normalized.match(/"code"\s*:\s*"?([A-Za-z0-9_-]+)/)?.[1] || ''
+  const messages = [...normalized.matchAll(/"(?:message|msg)"\s*:\s*"([^"]{1,300})/g)].map((match) => match[1])
+  const message = messages.find((item) => !/^error in upstream response$/i.test(item)) || messages[0] || ''
   return { code: code.slice(0, 40), message: message.replace(/\s+/g, ' ').slice(0, 150) }
 }
 

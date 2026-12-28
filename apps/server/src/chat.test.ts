@@ -98,5 +98,19 @@ test('provider_error summaries stay distinct from model and version errors', () 
   assert.match(internal, /Error in upstream response/)
   assert.doesNotMatch(internal, /不支持该模型|430/)
   assert.match(friendlyUpstreamMessage(400, '{"code":"provider_error","message":"Cannot find model"}'), /上游模型解析失败/)
+  const nestedRange = JSON.stringify({
+    code: 'provider_error',
+    message: 'Error in upstream response',
+    details: `data: ${JSON.stringify({ error: { code: 'invalid_parameter_error', message: 'Range of max_tokens should be [1, 131072]' } })}`,
+  })
+  const range = friendlyUpstreamMessage(400, nestedRange)
+  assert.match(range, /max_tokens/)
+  assert.match(range, /131072/)
+  const nestedTools = JSON.stringify({
+    code: 'provider_error',
+    message: 'Error in upstream response',
+    details: JSON.stringify({ error: { code: 'invalid_request_error', message: 'Failed to deserialize: tools[7].type: unknown variant `namespace`' } }),
+  })
+  assert.match(friendlyUpstreamMessage(400, nestedTools), /工具类型/)
 })
 
