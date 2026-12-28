@@ -24,10 +24,16 @@ async function load() {
 onMounted(load)
 
 const baseUrl = computed(() => `${location.origin}/v1`)
+const anthropicBaseUrl = computed(() => location.origin)
+const repoUrl = import.meta.env.VITE_GITHUB_URL || 'https://github.com/yuanwangshijie/qoder2api'
 const maxDaily = computed(() => Math.max(1, ...(overview.value?.daily.map((d) => d.requests) || [1])))
 
 async function copyBase() {
   toast((await copyText(baseUrl.value)) ? 'Base URL 已复制' : '复制失败，请手动选择复制', 'info')
+}
+
+async function copyAnthropicBase() {
+  toast((await copyText(anthropicBaseUrl.value)) ? 'Anthropic Base URL 已复制' : '复制失败，请手动选择复制', 'info')
 }
 </script>
 
@@ -111,15 +117,43 @@ async function copyBase() {
 
     <div class="card mt-16">
       <div class="card-head">
-        <h2 class="card-title">接入地址</h2>
-        <span class="badge brand">OpenAI 兼容</span>
+        <h2 class="card-title">接口与客户端</h2>
+        <span class="badge brand">v{{ overview.version }}</span>
       </div>
       <div class="card-body form-stack">
-        <div class="code-block">
-          <code>{{ baseUrl }}</code>
-          <button class="icon-btn copy-btn" type="button" title="复制" aria-label="复制 Base URL" @click="copyBase"><Icon name="copy" :size="15" /></button>
+        <div class="form-row">
+          <div class="field">
+            <span class="field-label">OpenAI Base URL</span>
+            <div class="code-block"><code>{{ baseUrl }}</code><button class="icon-btn copy-btn" type="button" title="复制" aria-label="复制 OpenAI Base URL" @click="copyBase"><Icon name="copy" :size="15" /></button></div>
+          </div>
+          <div class="field">
+            <span class="field-label">Anthropic Base URL</span>
+            <div class="code-block"><code>{{ anthropicBaseUrl }}</code><button class="icon-btn copy-btn" type="button" title="复制" aria-label="复制 Anthropic Base URL" @click="copyAnthropicBase"><Icon name="copy" :size="15" /></button></div>
+          </div>
         </div>
-        <p class="hint">客户端 Base URL 填上面的地址，API Key 在「API Key」页面创建；模型名填 <code class="mono">/v1/models</code> 返回的 id。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>接口</th><th>协议</th><th>说明</th><th>鉴权</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">GET /v1/models</td><td><span class="badge">OpenAI</span></td><td>列出当前账号区域可用模型</td><td class="mono">Authorization: Bearer</td></tr>
+              <tr><td class="mono">POST /v1/chat/completions</td><td><span class="badge">OpenAI</span></td><td>Chat Completions，支持流式与非流式</td><td class="mono">Authorization: Bearer</td></tr>
+              <tr><td class="mono">POST /v1/responses</td><td><span class="badge brand">Responses</span></td><td>OpenAI Responses API，支持流式与非流式</td><td class="mono">Authorization: Bearer</td></tr>
+              <tr><td class="mono">POST /v1/messages</td><td><span class="badge warn">Anthropic</span></td><td>Anthropic Messages，支持流式与非流式</td><td class="mono">x-api-key</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">OpenAI 协议使用 <code class="mono">Authorization: Bearer &lt;API Key&gt;</code>；Anthropic Messages 使用 <code class="mono">x-api-key: &lt;API Key&gt;</code>。API Key 可在账号页的「管理 Key」中创建和查看。</p>
+      </div>
+    </div>
+
+    <div class="card mt-16">
+      <div class="card-head"><h2 class="card-title">数据与隐私</h2></div>
+      <div class="card-body form-stack">
+        <p class="hint">账号凭证、API Key 与用量记录保存在服务端数据目录（容器内为 <code class="mono">/app/data</code>），建议在 compose 中挂载持久卷。API Key 仅登录管理后台后可查看。</p>
+        <p class="hint">网关不记录对话正文与账号令牌；令牌只在服务端用于上游请求。请勿把管理端口直接暴露到公网，公网访问应经过 HTTPS 反向代理。</p>
+        <div class="row">
+          <a class="btn btn-sm" :href="repoUrl" target="_blank" rel="noreferrer"><Icon name="github" :size="14" />GitHub 仓库</a>
+        </div>
       </div>
     </div>
   </template>

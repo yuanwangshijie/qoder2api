@@ -13,7 +13,7 @@ export const router = createRouter({
         { path: 'accounts', name: 'accounts', component: () => import('./pages/Accounts.vue'), meta: { title: '账号' } },
         { path: 'keys', redirect: '/accounts' },
         { path: 'usage', name: 'usage', component: () => import('./pages/Usage.vue'), meta: { title: '请求记录' } },
-        { path: 'settings', name: 'settings', component: () => import('./pages/Settings.vue'), meta: { title: '设置' } },
+        { path: 'settings', redirect: '/' },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
