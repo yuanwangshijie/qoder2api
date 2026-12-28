@@ -481,6 +481,15 @@ export function friendlyUpstreamMessage(status: number, detail: string): string 
   if (/range of max_tokens/i.test(message) || /range of max_tokens/i.test(normalized)) return `上游拒绝 max_tokens（允许范围 1–131072）${suffix}`
   if (/unknown variant.*namespace|tools\[\d+\]\.type.*unknown|failed to deserialize.*tools/i.test(message)) return `请求包含上游不支持的工具类型${suffix}`
   if (/image conversion timeout/i.test(message)) return `上游图片转换超时${suffix}`
+  const contextMatch = (message || normalized).match(/maximum context length is (\d+) tokens[^]*?you requested (\d+) tokens/i)
+  if (contextMatch || /maximum context length|context length exceeded|too many tokens|reduce the length of the messages/i.test(message || normalized)) {
+    if (contextMatch) {
+      const limit = Number(contextMatch[1])
+      const requested = Number(contextMatch[2])
+      return `上游上下文超出模型上限（请求约 ${(requested / 10000).toFixed(1)} 万 tokens，模型上限 ${(limit / 10000).toFixed(1)} 万 tokens，请压缩或新建会话）${suffix}`
+    }
+    return `上游上下文超出模型上限（请压缩或新建会话）${suffix}`
+  }
   if (/provider_error/i.test(code) && /error in upstream response/i.test(message || normalized)) {
     return `上游服务内部异常，请稍后重试${suffix}`
   }
@@ -488,7 +497,7 @@ export function friendlyUpstreamMessage(status: number, detail: string): string 
     return `上游模型解析失败${suffix}`
   }
   if (code === '430' || /version.*(too low|required)|upgrade.*client/i.test(message)) return `上游要求升级客户端版本（430）${suffix}`
-  if (/model.*not.*(support|exist|found)|unknown model|model.*invalid/i.test(normalized)) return `上游不支持该模型${suffix}`
+  if (/model.*not.*(support|exist|found)|unknown model|model.*invalid/i.test(message)) return `上游不支持该模型${suffix}`
   if (status === 429) return `上游触发频率限制（429）${suffix}`
   if (status === 401 || status === 403) return `上游拒绝访问（${status}）${suffix}`
   return `上游返回错误（${status || 502}）${suffix}`

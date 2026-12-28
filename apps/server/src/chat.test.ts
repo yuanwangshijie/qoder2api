@@ -112,5 +112,15 @@ test('provider_error summaries stay distinct from model and version errors', () 
     details: JSON.stringify({ error: { code: 'invalid_request_error', message: 'Failed to deserialize: tools[7].type: unknown variant `namespace`' } }),
   })
   assert.match(friendlyUpstreamMessage(400, nestedTools), /工具类型/)
+  const context = friendlyUpstreamMessage(400, JSON.stringify({
+    error: {
+      code: 'invalid_request_error',
+      message: "This model's maximum context length is 1048576 tokens. However, you requested 1477223 tokens (1348823 in the messages, 128400 in the completion). Please reduce the length of the messages or completion.",
+    },
+  }))
+  assert.match(context, /上下文超出模型上限/)
+  assert.match(context, /147\.7 万/)
+  assert.match(context, /104\.9 万/)
+  assert.doesNotMatch(context, /不支持该模型/)
 })
 
