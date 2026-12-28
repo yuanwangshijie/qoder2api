@@ -1,7 +1,7 @@
 # qoder2api
 
 <p>
-  <img src="docs/img/dashboard.png" alt="管理后台概览" width="820" />
+  <img src="docs/img/dashboard-v2.png" alt="管理后台概览" width="820" />
 </p>
 
 把个人的 Qoder 国内版（qoder.com.cn）与国际版（qoder.com）账号封装为 OpenAI 兼容接口的自托管网关。项目参考 [qoder2api-hub](https://github.com/shuishuipingan/qoder2api-hub) 的协议实现，采用 TypeScript 全栈与 pnpm 单仓结构重建，提供容器化部署与管理后台。
