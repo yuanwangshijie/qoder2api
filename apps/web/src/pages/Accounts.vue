@@ -206,8 +206,19 @@ function quotaMain(a: AccountView) {
       <span class="hint">共 {{ accounts.length }} 个</span>
     </div>
     <p v-if="error" class="card-body error-text">{{ error }}</p>
-    <div v-if="accounts.length" class="table-wrap">
-      <table>
+    <div v-if="accounts.length" class="table-wrap accounts-table-wrap">
+      <table class="accounts-table">
+        <colgroup>
+          <col style="width: 230px" />
+          <col style="width: 74px" />
+          <col style="width: 70px" />
+          <col style="width: 82px" />
+          <col style="width: 150px" />
+          <col style="width: 190px" />
+          <col style="width: 104px" />
+          <col style="width: 104px" />
+          <col style="width: 242px" />
+        </colgroup>
         <thead>
           <tr>
             <th>账号</th>
@@ -225,7 +236,7 @@ function quotaMain(a: AccountView) {
           <tr v-for="a in accounts" :key="a.id">
             <td>
               <div class="cell-main">{{ a.nickname || '未命名账号' }}</div>
-              <div class="cell-sub mono">{{ a.uid }}</div>
+              <div class="cell-sub mono account-uid" :title="a.uid">{{ a.uid }}</div>
               <div v-if="a.lastError" class="cell-sub error-text">{{ a.lastError }}</div>
             </td>
             <td><span class="badge" :class="a.realm === 'cn' ? 'brand' : 'warn'">{{ a.realm === 'cn' ? '国内版' : '国际版' }}</span></td>
@@ -249,16 +260,64 @@ function quotaMain(a: AccountView) {
             <td class="nowrap">{{ formatTime(a.expiresAt) }}</td>
             <td class="nowrap">{{ formatTime(a.createdAt) }}</td>
             <td>
-              <div class="row" style="justify-content: flex-end; gap: 4px">
+              <div class="account-actions">
                 <button class="btn btn-sm btn-ghost" type="button" :disabled="busyId === a.id" @click="act(a, 'toggle')">{{ a.enabled ? '停用' : '启用' }}</button>
                 <button class="btn btn-sm btn-ghost" type="button" :disabled="busyId === a.id" @click="act(a, 'refresh')">刷新令牌</button>
                 <button class="btn btn-sm btn-ghost" type="button" @click="keyAccount = a"><Icon name="key" :size="13" />管理 Key</button>
-                <button class="btn btn-sm btn-danger" type="button" :disabled="busyId === a.id" @click="act(a, 'delete')"><Icon name="trash" :size="13" /></button>
+                <button class="btn btn-sm btn-danger" type="button" :disabled="busyId === a.id" title="删除账号" aria-label="删除账号" @click="act(a, 'delete')"><Icon name="trash" :size="13" /></button>
               </div>
             </td>
           </tr>
         </tbody>
       </table>
+    </div>
+    <div v-if="accounts.length" class="account-card-list">
+      <article v-for="a in accounts" :key="a.id" class="account-card">
+        <div class="account-card-head">
+          <div class="grow">
+            <div class="account-card-name">{{ a.nickname || '未命名账号' }}</div>
+            <div class="cell-sub mono account-uid" :title="a.uid">{{ a.uid }}</div>
+          </div>
+          <span class="badge" :class="statusOf(a).cls"><span class="badge-dot"></span>{{ statusOf(a).text }}</span>
+        </div>
+        <div class="account-card-grid">
+          <div class="account-card-field">
+            <div class="stat-label">余额</div>
+            <template v-if="a.quota">
+              <div class="cell-main">{{ quotaMain(a) }}</div>
+              <div class="cell-sub">已用 {{ formatNumber(a.quota.used) }}</div>
+            </template>
+            <div v-else-if="a.quotaError" class="cell-sub error-text" :title="a.quotaError">查询失败</div>
+            <div v-else class="cell-sub">未查询</div>
+          </div>
+          <div class="account-card-field">
+            <div class="stat-label">用量</div>
+            <div class="cell-main">{{ formatNumber(a.usage?.totalTokens || 0) }} tokens</div>
+            <div class="cell-sub">{{ formatNumber(a.usage?.requests || 0) }} 次请求</div>
+          </div>
+          <div class="account-card-field">
+            <div class="stat-label">区域 / 来源</div>
+            <div class="row mt-6">
+              <span class="badge" :class="a.realm === 'cn' ? 'brand' : 'warn'">{{ a.realm === 'cn' ? '国内版' : '国际版' }}</span>
+              <span class="badge">{{ a.source === 'oauth' ? 'OAuth' : 'PAT' }}</span>
+            </div>
+          </div>
+          <div class="account-card-field">
+            <div class="stat-label">令牌到期</div>
+            <div class="cell-main">{{ formatTime(a.expiresAt) }}</div>
+          </div>
+        </div>
+        <p v-if="a.lastError" class="cell-sub error-text mt-12">{{ a.lastError }}</p>
+        <div class="account-card-foot">
+          <span class="hint">添加于 {{ formatTime(a.createdAt) }}</span>
+          <div class="row" style="justify-content: flex-end">
+            <button class="btn btn-sm" type="button" :disabled="busyId === a.id" @click="act(a, 'toggle')">{{ a.enabled ? '停用' : '启用' }}</button>
+            <button class="btn btn-sm" type="button" :disabled="busyId === a.id" @click="act(a, 'refresh')">刷新令牌</button>
+            <button class="btn btn-sm" type="button" @click="keyAccount = a"><Icon name="key" :size="13" />管理 Key</button>
+            <button class="btn btn-sm btn-danger" type="button" :disabled="busyId === a.id" title="删除账号" aria-label="删除账号" @click="act(a, 'delete')"><Icon name="trash" :size="13" /></button>
+          </div>
+        </div>
+      </article>
     </div>
     <div v-else-if="loading" class="empty">正在加载…</div>
     <div v-else class="empty">还没有账号，点击右上角添加 Qoder 账号。</div>

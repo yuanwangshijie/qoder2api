@@ -126,10 +126,10 @@ textarea {
 }
 
 .topbar-inner {
-  max-width: 1180px;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 0 20px;
-  height: 58px;
+  padding: 0 24px;
+  height: 60px;
   display: flex;
   align-items: center;
   gap: 20px;
@@ -241,9 +241,9 @@ textarea {
 }
 
 .page {
-  max-width: 1180px;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 26px 20px 64px;
+  padding: 28px 24px 72px;
 }
 
 .page-head {
@@ -273,7 +273,7 @@ textarea {
 .card {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 16px;
   box-shadow: var(--shadow-card);
 }
 .card-head {
@@ -341,6 +341,13 @@ textarea {
 .btn:hover:not(:disabled) {
   background: var(--panel-3);
   border-color: var(--border-light);
+}
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.nav-item:focus-visible,
+.theme-switch button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 .btn:disabled {
   opacity: 0.55;
@@ -445,6 +452,8 @@ textarea::placeholder {
 
 .table-wrap {
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-gutter: stable;
 }
 table {
   width: 100%;
@@ -479,6 +488,10 @@ tbody tr:hover td {
   color: var(--text-muted);
   font-size: 12px;
 }
+.cell-sub.error-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .mono {
   font-family: ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', monospace;
   font-size: 12.5px;
@@ -489,6 +502,98 @@ tbody tr:hover td {
 .numeric {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.accounts-table-wrap {
+  border-radius: 0 0 16px 16px;
+}
+.accounts-table {
+  min-width: 1220px;
+}
+.accounts-table th:nth-child(1),
+.accounts-table td:nth-child(1) {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 230px;
+  min-width: 230px;
+  max-width: 230px;
+  background: var(--panel);
+  box-shadow: 10px 0 18px -18px rgba(0, 0, 0, 0.75);
+}
+.accounts-table th:last-child,
+.accounts-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  width: 242px;
+  min-width: 242px;
+  background: var(--panel);
+  box-shadow: -10px 0 18px -18px rgba(0, 0, 0, 0.75);
+}
+.accounts-table thead th:nth-child(1),
+.accounts-table thead th:last-child {
+  z-index: 3;
+  background: var(--panel-2);
+}
+.accounts-table tbody tr:hover td:nth-child(1),
+.accounts-table tbody tr:hover td:last-child {
+  background: var(--panel-2);
+}
+.account-uid {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.account-actions .btn-sm {
+  padding: 0 8px;
+}
+.account-card-list {
+  display: none;
+}
+.account-card {
+  padding: 16px;
+  border-top: 1px solid var(--border);
+}
+.account-card:first-child {
+  border-top: 0;
+}
+.account-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.account-card-name {
+  font-size: 15px;
+  font-weight: 650;
+}
+.account-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin-top: 14px;
+}
+.account-card-field .cell-main {
+  margin-top: 2px;
+}
+.account-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
 }
 
 .badge {
@@ -767,6 +872,7 @@ tbody tr:hover td {
 .usage-table {
   table-layout: fixed;
   width: 100%;
+  min-width: 1020px;
 }
 .usage-table th,
 .usage-table td {
@@ -813,6 +919,9 @@ tbody tr:hover td {
 .mt-12 {
   margin-top: 12px;
 }
+.mt-6 {
+  margin-top: 6px;
+}
 .hidden {
   display: none !important;
 }
@@ -824,28 +933,72 @@ tbody tr:hover td {
   .schema-grid {
     grid-template-columns: 1fr;
   }
+  .accounts-table-wrap {
+    display: none;
+  }
+  .account-card-list {
+    display: block;
+  }
 }
 
 @media (max-width: 720px) {
   .topbar-inner {
-    padding: 0 12px;
-    gap: 10px;
+    height: auto;
+    min-height: 54px;
+    padding: 8px 12px 0;
+    gap: 6px 10px;
+    flex-wrap: wrap;
   }
   .brand-text {
     display: none;
   }
+  .brand {
+    order: 1;
+  }
+  .topbar-actions {
+    order: 2;
+    margin-left: auto;
+  }
   .nav {
     order: 3;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    gap: 2px;
+    padding-bottom: 7px;
+  }
+  .nav-item {
+    flex: 1;
+    justify-content: center;
+    padding: 7px 4px;
+    font-size: 12px;
   }
   .page {
-    padding: 18px 12px 48px;
+    padding: 18px 12px 44px;
   }
   .page-head {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .page-actions {
+    width: 100%;
+  }
+  .page-actions .btn,
+  .page-actions select {
+    flex: 1;
   }
   .page-title {
     font-size: 20px;
+  }
+  .card {
+    border-radius: 14px;
+  }
+  .card-head {
+    padding: 14px;
+  }
+  .card-body {
+    padding: 14px;
   }
   .form-row {
     grid-template-columns: 1fr;
@@ -858,5 +1011,47 @@ tbody tr:hover td {
   }
   .bar-label {
     font-size: 10px;
+  }
+  .modal-overlay {
+    align-items: flex-end;
+    padding: 8px;
+  }
+  .modal-card {
+    max-height: calc(100dvh - 16px);
+    border-radius: 16px;
+  }
+  .modal-head,
+  .modal-body {
+    padding: 14px;
+  }
+  .key-cell {
+    min-width: 230px;
+  }
+  .toast-host {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+  }
+  .toast {
+    max-width: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .account-card-grid {
+    grid-template-columns: 1fr;
+  }
+  .stat-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .stat {
+    padding: 14px;
+  }
+  .account-card-foot .row {
+    width: 100%;
+  }
+  .account-card-foot .btn {
+    flex: 1;
   }
 }
