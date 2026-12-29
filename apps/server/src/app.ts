@@ -304,7 +304,6 @@ export function buildApp({ config, log = defaultLog }: BuildOptions): FastifyIns
     if (!body || typeof body !== 'object' || !Array.isArray(body.messages)) {
       return reply.code(400).send({ error: { message: '请求体必须包含 messages 数组', type: 'invalid_request_error' } })
     }
-    if (body.messages.length > 500) return reply.code(400).send({ error: { message: '消息数量过多', type: 'invalid_request_error' } })
     const keyInfo = (req as unknown as { apiKey: { id: string; name: string; realm?: Realm; value?: string } }).apiKey
     const ctx: RequestContext = { keyId: keyInfo.id, keyName: keyInfo.name, apiKey: keyInfo.value, stream: Boolean(body.stream), protocol: 'chat', ...(keyInfo.realm ? { realm: keyInfo.realm } : {}) }
     if (!body.stream) {
