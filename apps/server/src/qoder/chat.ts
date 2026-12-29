@@ -340,7 +340,7 @@ export async function openUpstream(options: OpenOptions): Promise<UpstreamHandle
     const url = host + CHAT_PATH
     if (!options.allowLocal) await assertHostAllowed(url)
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 90_000)
+    const timer = setTimeout(() => controller.abort(), 600_000)
     try {
       const headers = session.headers(encoded, url, options.modelKey)
       const response = await fetch(url, {
