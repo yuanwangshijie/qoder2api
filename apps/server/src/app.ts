@@ -35,7 +35,7 @@ export interface BuildOptions {
 }
 
 export function buildApp({ config, log = defaultLog }: BuildOptions): FastifyInstance {
-  const app = Fastify({ logger: false, trustProxy: config.trustProxy, bodyLimit: 24 * 1024 * 1024 })
+  const app = Fastify({ logger: false, trustProxy: config.trustProxy, bodyLimit: config.maxUpstreamBodyBytes })
   const store = new DataStore(config.dataDir, {
     adminUser: config.adminUser,
     adminPasswordHash: config.adminPasswordHash,
