@@ -7,7 +7,6 @@ import { postJson } from '../api'
 
 const router = useRouter()
 const route = useRoute()
-const username = ref('admin')
 const password = ref('')
 const error = ref('')
 const busy = ref(false)
@@ -17,7 +16,7 @@ async function submit() {
   busy.value = true
   error.value = ''
   try {
-    await postJson('/api/admin/login', { username: username.value.trim(), password: password.value })
+    await postJson('/api/admin/login', { password: password.value })
     const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : '/'
     await router.replace(redirect)
   } catch (err) {
@@ -40,10 +39,6 @@ async function submit() {
       </div>
       <p class="login-sub">自托管 Qoder 多账号网关管理后台</p>
       <form class="form-stack" @submit.prevent="submit">
-        <div class="field">
-          <label for="username">管理员账号</label>
-          <input id="username" v-model="username" type="text" autocomplete="username" placeholder="admin" />
-        </div>
         <div class="field">
           <label for="password">密码</label>
           <input id="password" v-model="password" type="password" autocomplete="current-password" placeholder="请输入管理密码" autofocus />

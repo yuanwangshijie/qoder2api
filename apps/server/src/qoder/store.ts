@@ -42,7 +42,6 @@ export interface ApiKeyRecord {
 
 export interface SettingsRecord {
   sessionSecret: string
-  adminUser: string
   adminPasswordHash: string
   defaultRealm: Realm
 }
@@ -72,7 +71,7 @@ export class DataStore {
   readonly keys: ApiKeyRecord[]
   settings: SettingsRecord
 
-  constructor(dir: string, defaults: { adminUser: string; adminPasswordHash: string; sessionSecret: string }) {
+  constructor(dir: string, defaults: { adminPasswordHash: string; sessionSecret: string }) {
     this.dir = dir
     mkdirSync(dir, { recursive: true })
     this.accounts = readJson<AccountRecord[]>(this.file('accounts.json'), [])
@@ -89,7 +88,6 @@ export class DataStore {
     const existing = readJson<Partial<SettingsRecord>>(this.file('settings.json'), {})
     this.settings = {
       sessionSecret: existing.sessionSecret || defaults.sessionSecret,
-      adminUser: existing.adminUser || defaults.adminUser,
       adminPasswordHash: existing.adminPasswordHash || defaults.adminPasswordHash,
       defaultRealm: existing.defaultRealm === 'intl' ? 'intl' : 'cn',
     }

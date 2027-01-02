@@ -13,7 +13,7 @@ import { UpstreamError } from './qoder/http.js'
 import { cleanChunk, normalizeUsage, type ChatPayload } from './qoder/chat.js'
 import { responsesToChat, chatToResponse, createResponsesStreamState, streamResponsesEvents, responsesErrorEvent, responsesFailedEvent, type ResponsesPayload } from './qoder/responses.js'
 import { anthropicToChat, chatToAnthropicMessage, createAnthropicStreamState, streamAnthropicEvents, anthropicErrorFrame, type AnthropicPayload } from './qoder/anthropic.js'
-import { constantTimeEqual, hmacSha256, randomId, safeEqualString, scryptHash, sha256, verifyPassword } from './qoder/security.js'
+import { constantTimeEqual, hmacSha256, randomId, scryptHash, sha256, verifyPassword } from './qoder/security.js'
 
 const COOKIE = 'q2a_session'
 const SESSION_TTL_MS = 7 * 24 * 3600 * 1000
@@ -26,7 +26,7 @@ interface LoginAttempt {
 
 const realmSchema = z.enum(['cn', 'intl'])
 const patSchema = z.object({ realm: realmSchema, pat: z.string().min(3).max(4096) })
-const loginSchema = z.object({ username: z.string().max(120), password: z.string().max(512) })
+const loginSchema = z.object({ password: z.string().max(512) })
 const keySchema = z.object({ name: z.string().max(60).optional(), realm: realmSchema.optional() })
 
 export interface BuildOptions {
@@ -37,13 +37,11 @@ export interface BuildOptions {
 export function buildApp({ config, log = defaultLog }: BuildOptions): FastifyInstance {
   const app = Fastify({ logger: false, trustProxy: config.trustProxy, bodyLimit: config.maxUpstreamBodyBytes })
   const store = new DataStore(config.dataDir, {
-    adminUser: config.adminUser,
     adminPasswordHash: config.adminPasswordHash,
     sessionSecret: randomId(32),
   })
   // An explicit ADMIN_PASSWORD (hash) in the environment takes precedence over on-disk settings.
   if (process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD_HASH) {
-    store.settings.adminUser = config.adminUser
     store.settings.adminPasswordHash = config.adminPasswordHash
     store.saveSettings()
   }
@@ -139,9 +137,8 @@ export function buildApp({ config, log = defaultLog }: BuildOptions): FastifyIns
       state.count = 0
       state.first = now
     }
-    const userOk = safeEqualString(body.username, store.settings.adminUser)
     const passOk = verifyPassword(store.settings.adminPasswordHash, body.password)
-    if (!userOk || !passOk) {
+    if (!passOk) {
       state.count += 1
       if (state.count >= 10) {
         state.lockedUntil = now + 15 * 60 * 1000
@@ -149,7 +146,7 @@ export function buildApp({ config, log = defaultLog }: BuildOptions): FastifyIns
       }
       attempts.set(ip, state)
       log(`管理后台登录失败：ip=${ip}`, 'warn')
-      return reply.code(401).send({ error: { message: '用户名或密码错误' } })
+      return reply.code(401).send({ error: { message: '密码错误' } })
     }
     attempts.delete(ip)
     issueSession(req, reply)
@@ -159,7 +156,7 @@ export function buildApp({ config, log = defaultLog }: BuildOptions): FastifyIns
     clearSession(req, reply)
     return { ok: true }
   })
-  app.get('/api/admin/me', { preHandler: requireAdmin }, async () => ({ username: store.settings.adminUser }))
+  app.get('/api/admin/me', { preHandler: requireAdmin }, async () => ({ ok: true }))
 
   app.post('/api/admin/password', { preHandler: requireAdmin }, async (req) => {
     const body = z.object({ currentPassword: z.string().min(1).max(512), newPassword: z.string().min(10).max(200) }).parse(req.body ?? {})

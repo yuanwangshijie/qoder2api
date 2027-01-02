@@ -14,7 +14,6 @@ export interface GatewayConfig {
   publicUrl: string
   allowLocalUpstream: boolean
   maxUpstreamBodyBytes: number
-  adminUser: string
   adminPasswordHash: string
   gatewayOverrides: Partial<Record<'cn' | 'intl', { gateway?: string; fallbacks?: string[] }>>
 }
@@ -37,31 +36,29 @@ export function parsePort(value: string | undefined, fallback: number): number {
   return n
 }
 
-function loadDevAdminSecret(dataDir: string): { user: string; passwordHash: string } {
+function loadDevAdminSecret(dataDir: string): { passwordHash: string } {
   const file = path.join(dataDir, 'admin.json')
   if (existsSync(file)) {
     const parsed = JSON.parse(readFileSync(file, 'utf8')) as { user?: string; passwordHash?: string }
-    if (parsed.passwordHash) return { user: parsed.user || 'admin', passwordHash: parsed.passwordHash }
+    if (parsed.passwordHash) return { passwordHash: parsed.passwordHash }
   }
   const password = randomBytes(12).toString('base64url')
   const hash = scryptHash(password)
   mkdirSync(dataDir, { recursive: true })
-  writeFileSync(file, JSON.stringify({ user: 'admin', passwordHash: hash }, null, 2), { mode: 0o600 })
+  writeFileSync(file, JSON.stringify({ passwordHash: hash }, null, 2), { mode: 0o600 })
   console.warn(`[qoder2api] 未设置 ADMIN_PASSWORD，已生成随机管理密码（仅本次显示）：${password}`)
-  return { user: 'admin', passwordHash: hash }
+  return { passwordHash: hash }
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig {
   const dataDir = env.DATA_DIR ? path.resolve(env.DATA_DIR) : defaultDataDir()
   mkdirSync(dataDir, { recursive: true })
-  let adminUser = env.ADMIN_USER || 'admin'
   let adminPasswordHash = env.ADMIN_PASSWORD_HASH || ''
   if (!adminPasswordHash && env.ADMIN_PASSWORD) {
     adminPasswordHash = scryptHash(env.ADMIN_PASSWORD)
   }
   if (!adminPasswordHash) {
     const dev = loadDevAdminSecret(dataDir)
-    adminUser = dev.user
     adminPasswordHash = dev.passwordHash
   }
   const trustRaw = env.TRUST_PROXY || 'false'
@@ -78,7 +75,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
     allowLocalUpstream: env.ALLOW_LOCAL_UPSTREAM === '1',
     maxUpstreamBodyBytes: Number(env.QD_MAX_BODY_MB || 29) * 1024 * 1024,
-    adminUser,
     adminPasswordHash,
     gatewayOverrides: {},
   }

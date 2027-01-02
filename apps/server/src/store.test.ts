@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DataStore } from './qoder/store.js'
 
-const defaults = { adminUser: 'admin', adminPasswordHash: 'scrypt$00$00', sessionSecret: 'test-secret' }
+const defaults = { adminPasswordHash: 'scrypt$00$00', sessionSecret: 'test-secret' }
 
 test('DataStore refuses to start on corrupt data instead of overwriting it', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'q2a-store-'))
